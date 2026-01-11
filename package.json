@@ -1,0 +1,22 @@
+{
+    "name": "dmark-checker",
+    "version": "1.0.0",
+    "description": "メールで受信したDMARCレポートを集計する簡易ツール",
+    "main": "index.js",
+    "scripts": {
+        "start": "node src/mail-fetcher.js",
+        "test": "echo \"Error: no test specified\" && exit 1"
+    },
+    "keywords": [
+        "dmarc",
+        "email",
+        "report"
+    ],
+    "author": "",
+    "license": "MIT",
+    "dependencies": {
+        "dotenv": "^16.3.1",
+        "imap": "^0.8.19",
+        "mailparser": "^3.6.7"
+    }
+}
