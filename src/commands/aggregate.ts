@@ -18,7 +18,7 @@ export async function aggregateCommand(options: AggregateOptions): Promise<void>
 
     // DmarcParser を使用してメールフォルダから全てのサマリを生成
     const parser = new DmarcParser();
-    const summaries = await parser.parseMailFolder(mailDir);
+    let summaries = await parser.parseMailFolder(mailDir);
 
     if (summaries.length === 0) {
       logger.warn('集計対象のメールがありません');
@@ -27,9 +27,26 @@ export async function aggregateCommand(options: AggregateOptions): Promise<void>
 
     logger.info(`${summaries.length} 件のサマリを取得しました`);
 
-    // ReportService を使用して集計
+    // 期間でフィルタリング
+    if (options.period === 'year' && options.year) {
+      summaries = summaries.filter((s) => s.dateRange.begin.startsWith(options.year!));
+      logger.info(`${options.year}年のレポートをフィルタ: ${summaries.length} 件`);
+    } else if (options.period === 'month' && options.year && options.month) {
+      const targetMonth = `${options.year}-${options.month.padStart(2, '0')}`;
+      summaries = summaries.filter((s) => s.dateRange.begin.startsWith(targetMonth));
+      logger.info(`${targetMonth}のレポートをフィルタ: ${summaries.length} 件`);
+    } else {
+      logger.info('全期間のレポートを処理');
+    }
+
+    if (summaries.length === 0) {
+      logger.warn('フィルタ後の集計対象がありません');
+      return;
+    }
+
+    // ReportService を使用して月別に集計
     const reportService = new ReportService();
-    await reportService.aggregateSummaries(summaries, options.period || 'all', outputDir);
+    await reportService.aggregateSummariesByMonth(summaries, outputDir);
 
     logger.info('集計完了');
   } catch (error) {

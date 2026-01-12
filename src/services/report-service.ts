@@ -9,7 +9,30 @@ import logger from '../utils/logger';
  */
 export class ReportService {
   /**
-   * サマリを集計期間別にグループ化して JSON に保存
+   * サマリを月別に集計して JSON に保存（新しいデフォルト動作）
+   */
+  async aggregateSummariesByMonth(
+    summaries: DmarcSummary[],
+    outputDir: string = 'reports'
+  ): Promise<void> {
+    logger.info(`月別集計を開始: 件数=${summaries.length}`);
+
+    if (summaries.length === 0) {
+      logger.warn('集計対象のサマリがありません');
+      return;
+    }
+
+    try {
+      await this.aggregateByMonth(summaries, outputDir);
+      logger.info('月別集計完了');
+    } catch (error) {
+      logger.error('月別集計エラー:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * サマリを集計期間別にグループ化して JSON に保存（後方互換性のため残す）
    */
   async aggregateSummaries(
     summaries: DmarcSummary[],
@@ -193,25 +216,65 @@ export class ReportService {
 
     lines.push('【統計情報】');
     lines.push(`  対象組織数: ${summary.totalOrganizations}`);
-    lines.push(`  総メール数: ${summary.totalMessages}`);
-    lines.push(`  認証成功数: ${summary.totalPassCount}`);
-    lines.push(`  認証失敗数: ${summary.totalFailCount}`);
+    lines.push(`  総メール数: ${summary.totalMessages.toLocaleString()}`);
+    lines.push(`  認証成功数: ${summary.totalPassCount.toLocaleString()}`);
+    lines.push(`  認証失敗数: ${summary.totalFailCount.toLocaleString()}`);
     lines.push(`  成功率: ${(summary.averagePassRate || 0).toFixed(2)}%`);
     lines.push('');
 
+    // 期間別でグルーピングして表示
     if (summary.summaries && summary.summaries.length > 0) {
-      lines.push('【詳細情報】');
-      for (const detail of summary.summaries) {
-        lines.push(`  ドメイン: ${detail.domain}`);
-        lines.push(`    組織: ${detail.organization}`);
-        lines.push(`    レポートID: ${detail.reportId}`);
-        lines.push(`    期間: ${detail.dateRange.begin} ～ ${detail.dateRange.end}`);
-        lines.push(`    メール数: ${detail.totalMessages}`);
-        lines.push(`    成功数: ${detail.passCount}`);
-        lines.push(`    失敗数: ${detail.failCount}`);
-        lines.push(
-          `    成功率: ${detail.totalMessages > 0 ? ((detail.passCount / detail.totalMessages) * 100).toFixed(2) : 0}%`
+      lines.push('【期間別集計】');
+      lines.push('');
+
+      // 期間ごとにグルーピング
+      let grouped: { [key: string]: DmarcSummary[] } = {};
+
+      if (summary.period === 'all') {
+        // 全期間の場合は年単位でグルーピング
+        grouped = groupBy(summary.summaries, (s: DmarcSummary) =>
+          s.dateRange.begin.substring(0, 4)
         );
+      } else if (summary.period === 'year') {
+        // 年単位の場合は月単位でグルーピング
+        grouped = groupBy(summary.summaries, (s: DmarcSummary) =>
+          s.dateRange.begin.substring(0, 7)
+        );
+      } else {
+        // 月単位の場合は日単位でグルーピング
+        grouped = groupBy(summary.summaries, (s: DmarcSummary) => s.dateRange.begin);
+      }
+
+      // 各期間の統計を表示
+      for (const [period, periodSummaries] of Object.entries(grouped).sort()) {
+        const periodMessages = sumBy(periodSummaries, 'totalMessages');
+        const periodPassCount = sumBy(periodSummaries, 'passCount');
+        const periodFailCount = sumBy(periodSummaries, 'failCount');
+        const periodPassRate =
+          periodMessages > 0 ? ((periodPassCount / periodMessages) * 100).toFixed(2) : '0.00';
+
+        lines.push(`  ${this.formatPeriodLabel(period, summary.period)}:`);
+        lines.push(`    レポート数: ${periodSummaries.length}`);
+        lines.push(`    送信数: ${periodMessages.toLocaleString()}`);
+        lines.push(`    成功数: ${periodPassCount.toLocaleString()}`);
+        lines.push(`    失敗数: ${periodFailCount.toLocaleString()}`);
+        lines.push(`    成功率: ${periodPassRate}%`);
+
+        // ドメインごとの内訳
+        const domainGroups = groupBy(periodSummaries, 'domain');
+        if (Object.keys(domainGroups).length > 1) {
+          lines.push(`    ドメイン別:`);
+          for (const [domain, domainSummaries] of Object.entries(domainGroups)) {
+            const domainMessages = sumBy(domainSummaries, 'totalMessages');
+            const domainPassCount = sumBy(domainSummaries, 'passCount');
+            const domainPassRate =
+              domainMessages > 0 ? ((domainPassCount / domainMessages) * 100).toFixed(2) : '0.00';
+            lines.push(
+              `      ${domain}: ${domainMessages.toLocaleString()}通 (成功率 ${domainPassRate}%)`
+            );
+          }
+        }
+
         lines.push('');
       }
     }
@@ -220,6 +283,23 @@ export class ReportService {
 
     const output = lines.join('\n');
     return output;
+  }
+
+  /**
+   * 期間ラベルをフォーマット
+   */
+  private formatPeriodLabel(period: string, periodType: string): string {
+    if (periodType === 'all') {
+      // 年単位: "2024"
+      return `${period}年`;
+    } else if (periodType === 'year') {
+      // 月単位: "2024-01"
+      const [year, month] = period.split('-');
+      return `${year}年${month}月`;
+    } else {
+      // 日単位: "2024-01-15"
+      return period;
+    }
   }
 }
 
