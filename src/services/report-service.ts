@@ -198,6 +198,53 @@ export class ReportService {
   }
 
   /**
+   * 表示用に集計データを作成
+   */
+  aggregateForDisplay(summaries: DmarcSummary[], period: string): any {
+    logger.info('表示用集計データ作成');
+
+    if (summaries.length === 0) {
+      return {
+        period,
+        dateRange: { begin: '', end: '' },
+        totalOrganizations: 0,
+        totalMessages: 0,
+        totalPassCount: 0,
+        totalFailCount: 0,
+        averagePassRate: 0,
+        summaries: [],
+      };
+    }
+
+    // 日付範囲を計算
+    const dates = summaries.map((s) => s.dateRange.begin).sort();
+    const dateRange = {
+      begin: dates[0],
+      end: dates[dates.length - 1],
+    };
+
+    // 統計を集計
+    const totalMessages = sumBy(summaries, 'totalMessages');
+    const totalPassCount = sumBy(summaries, 'passCount');
+    const totalFailCount = sumBy(summaries, 'failCount');
+    const averagePassRate = totalMessages > 0 ? (totalPassCount / totalMessages) * 100 : 0;
+
+    // 組織数
+    const organizations = new Set(summaries.map((s) => s.organization));
+
+    return {
+      period,
+      dateRange,
+      totalOrganizations: organizations.size,
+      totalMessages,
+      totalPassCount,
+      totalFailCount,
+      averagePassRate,
+      summaries,
+    };
+  }
+
+  /**
    * サマリを人間が読みやすい形式で表示
    */
   async displaySummary(summary: any): Promise<string> {

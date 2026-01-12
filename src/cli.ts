@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import { downloadCommand } from './commands/download';
 import { aggregateCommand } from './commands/aggregate';
 import { displayCommand } from './commands/display';
-import logger from './utils/logger';
+import logger, { initLogger } from './utils/logger';
 
 const program = new Command();
 
@@ -17,7 +17,8 @@ program
   .option('-a, --all', 'すべてのメールを取得')
   .option('-r, --recent', '新着メールのみを取得（デフォルト）')
   .option('-s, --since <date>', '指定日付以降のメールを取得 (YYYY-MM-DD)')
-  .action((options) => {
+  .action(async (options) => {
+    await initLogger('download');
     downloadCommand(options).catch((error) => {
       logger.error(error);
       process.exit(1);
@@ -30,7 +31,8 @@ program
   .option('-p, --period <period>', '集計期間 (all|year|month)', 'all')
   .option('-y, --year <year>', '年を指定 (aggregate period=year 時に使用)')
   .option('-m, --month <month>', '月を指定 (aggregate period=month 時に使用)')
-  .action((options) => {
+  .action(async (options) => {
+    await initLogger('aggregate');
     aggregateCommand(options).catch((error) => {
       logger.error(error);
       process.exit(1);
@@ -43,7 +45,8 @@ program
   .option('-p, --period <period>', '表示期間 (all|year|month)', 'all')
   .option('-y, --year <year>', '年を指定 (display period=year 時に使用)')
   .option('-m, --month <month>', '月を指定 (display period=month 時に使用)')
-  .action((options) => {
+  .action(async (options) => {
+    await initLogger('display');
     displayCommand(options).catch((error) => {
       logger.error(error);
       process.exit(1);

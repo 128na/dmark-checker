@@ -1,5 +1,4 @@
-import path from 'path';
-import { promises as fs } from 'fs';
+import { DmarcParser } from '../services/dmarc-parser';
 import { ReportService } from '../services/report-service';
 import logger from '../utils/logger';
 
@@ -14,118 +13,44 @@ export async function displayCommand(options: DisplayOptions): Promise<void> {
   logger.info('オプション:', options);
 
   try {
+    const mailDir = 'mail';
+
+    // DmarcParser を使用してメールフォルダから全てのサマリを生成
+    const parser = new DmarcParser();
+    let summaries = await parser.parseMailFolder(mailDir);
+
+    if (summaries.length === 0) {
+      logger.warn('表示対象のメールがありません');
+      return;
+    }
+
+    logger.info(`${summaries.length} 件のサマリを取得しました`);
+
+    // 期間でフィルタリング
+    if (options.period === 'year' && options.year) {
+      summaries = summaries.filter((s) => s.dateRange.begin.startsWith(options.year!));
+      logger.info(`${options.year}年のレポートをフィルタ: ${summaries.length} 件`);
+    } else if (options.period === 'month' && options.year && options.month) {
+      const targetMonth = `${options.year}-${options.month.padStart(2, '0')}`;
+      summaries = summaries.filter((s) => s.dateRange.begin.startsWith(targetMonth));
+      logger.info(`${targetMonth}のレポートをフィルタ: ${summaries.length} 件`);
+    } else {
+      logger.info('全期間のレポートを表示');
+    }
+
+    if (summaries.length === 0) {
+      logger.warn('フィルタ後の表示対象がありません');
+      return;
+    }
+
+    // ReportService を使用して表示
     const reportService = new ReportService();
 
-    // サマリファイルパスを決定
-    let summaryPaths: string[] = [];
+    // 期間に応じた集計データを作成
+    const aggregated = reportService.aggregateForDisplay(summaries, options.period || 'all');
 
-    if (options.period === 'month' && options.year && options.month) {
-      // 特定の月を指定
-      summaryPaths = [
-        path.join('reports', options.year, options.month.padStart(2, '0'), 'summary.json'),
-      ];
-    } else if (options.period === 'month' && options.year) {
-      // 特定の年の全月のサマリを読み込む
-      const yearDir = path.join('reports', options.year);
-      const entries = await fs.readdir(yearDir, { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isDirectory() && /^\d{2}$/.test(entry.name)) {
-          const monthSummaryPath = path.join(yearDir, entry.name, 'summary.json');
-          try {
-            await fs.access(monthSummaryPath);
-            summaryPaths.push(monthSummaryPath);
-          } catch {
-            // ファイルが存在しない場合はスキップ
-          }
-        }
-      }
-    } else if (options.period === 'month') {
-      // 全ての年月のサマリを読み込む
-      const reportsDir = 'reports';
-      const yearEntries = await fs.readdir(reportsDir, { withFileTypes: true });
-      for (const yearEntry of yearEntries) {
-        if (yearEntry.isDirectory() && /^\d{4}$/.test(yearEntry.name)) {
-          const yearDir = path.join(reportsDir, yearEntry.name);
-          const monthEntries = await fs.readdir(yearDir, { withFileTypes: true });
-          for (const monthEntry of monthEntries) {
-            if (monthEntry.isDirectory() && /^\d{2}$/.test(monthEntry.name)) {
-              const monthSummaryPath = path.join(yearDir, monthEntry.name, 'summary.json');
-              try {
-                await fs.access(monthSummaryPath);
-                summaryPaths.push(monthSummaryPath);
-              } catch {
-                // ファイルが存在しない場合はスキップ
-              }
-            }
-          }
-        }
-      }
-    } else if (options.period === 'year' && options.year) {
-      // 特定の年の全月のサマリを読み込む（年別表示時）
-      const yearDir = path.join('reports', options.year);
-      const entries = await fs.readdir(yearDir, { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isDirectory() && /^\d{2}$/.test(entry.name)) {
-          const monthSummaryPath = path.join(yearDir, entry.name, 'summary.json');
-          try {
-            await fs.access(monthSummaryPath);
-            summaryPaths.push(monthSummaryPath);
-          } catch {
-            // ファイルが存在しない場合はスキップ
-          }
-        }
-      }
-    } else if (options.period === 'year') {
-      // 全ての年の月別サマリを読み込む
-      const reportsDir = 'reports';
-      const yearEntries = await fs.readdir(reportsDir, { withFileTypes: true });
-      for (const yearEntry of yearEntries) {
-        if (yearEntry.isDirectory() && /^\d{4}$/.test(yearEntry.name)) {
-          const yearDir = path.join(reportsDir, yearEntry.name);
-          const monthEntries = await fs.readdir(yearDir, { withFileTypes: true });
-          for (const monthEntry of monthEntries) {
-            if (monthEntry.isDirectory() && /^\d{2}$/.test(monthEntry.name)) {
-              const monthSummaryPath = path.join(yearDir, monthEntry.name, 'summary.json');
-              try {
-                await fs.access(monthSummaryPath);
-                summaryPaths.push(monthSummaryPath);
-              } catch {
-                // ファイルが存在しない場合はスキップ
-              }
-            }
-          }
-        }
-      }
-    } else {
-      // デフォルト: 全ての年月のサマリを読み込む
-      const reportsDir = 'reports';
-      const yearEntries = await fs.readdir(reportsDir, { withFileTypes: true });
-      for (const yearEntry of yearEntries) {
-        if (yearEntry.isDirectory() && /^\d{4}$/.test(yearEntry.name)) {
-          const yearDir = path.join(reportsDir, yearEntry.name);
-          const monthEntries = await fs.readdir(yearDir, { withFileTypes: true });
-          for (const monthEntry of monthEntries) {
-            if (monthEntry.isDirectory() && /^\d{2}$/.test(monthEntry.name)) {
-              const monthSummaryPath = path.join(yearDir, monthEntry.name, 'summary.json');
-              try {
-                await fs.access(monthSummaryPath);
-                summaryPaths.push(monthSummaryPath);
-              } catch {
-                // ファイルが存在しない場合はスキップ
-              }
-            }
-          }
-        }
-      }
-    }
-
-    // 複数のサマリを読み込んで表示
-    for (const summaryPath of summaryPaths) {
-      const summary = await reportService.loadSummary(summaryPath);
-      const display = await reportService.displaySummary(summary);
-      console.log(display);
-      console.log('');
-    }
+    const display = await reportService.displaySummary(aggregated);
+    console.log(display);
 
     logger.info('表示完了');
   } catch (error) {
