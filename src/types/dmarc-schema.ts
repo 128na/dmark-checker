@@ -8,14 +8,14 @@ export const AuthResultSchema = z.object({
   dkim: z
     .object({
       domain: z.string(),
-      result: z.enum(['pass', 'fail', 'neutral', 'none', 'permerror', 'temperror']),
+      result: z.enum(['pass', 'fail', 'neutral', 'none', 'permerror', 'temperror', 'softfail']),
     })
     .array()
     .optional(),
   spf: z
     .object({
       domain: z.string(),
-      result: z.enum(['pass', 'fail', 'neutral', 'none', 'permerror', 'temperror']),
+      result: z.enum(['pass', 'fail', 'neutral', 'none', 'permerror', 'temperror', 'softfail']),
     })
     .array()
     .optional(),
@@ -27,6 +27,8 @@ export const PolicyPublishedSchema = z.object({
   aspf: z.enum(['r', 's']).optional(),
   p: z.enum(['none', 'quarantine', 'reject']),
   sp: z.enum(['none', 'quarantine', 'reject']).optional(),
+  pct: z.number().optional(), // Percentage of messages to which the DMARC policy is applied
+  np: z.enum(['none', 'quarantine', 'reject']).optional(), // Policy for non-existent subdomains
   fo: z.string().optional(),
   rf: z.string().optional(),
   ri: z.number().optional(),
@@ -49,6 +51,7 @@ export const RecordSchema = z.object({
 });
 
 export const FeedbackSchema = z.object({
+  version: z.string().optional(), // DMARC report format version
   reportMetadata: z.object({
     orgName: z.string(),
     email: z.string(),

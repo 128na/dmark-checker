@@ -81,8 +81,35 @@ export class DmarcParser {
     try {
       const feedback = xmlJson.feedback;
 
+      // XML の構造を Zod スキーマに合わせて変換
+      const normalized = {
+        version: feedback.version, // DMARC report format version (optional)
+        reportMetadata: {
+          orgName: feedback.report_metadata.org_name,
+          email: feedback.report_metadata.email,
+          extraContactInfo: feedback.report_metadata.extra_contact_info,
+          reportId: String(feedback.report_metadata.report_id), // 数値を文字列に変換
+          dateRange: {
+            begin: Number(feedback.report_metadata.date_range.begin),
+            end: Number(feedback.report_metadata.date_range.end),
+          },
+        },
+        policyPublished: {
+          domain: feedback.policy_published.domain,
+          adkim: feedback.policy_published.adkim,
+          aspf: feedback.policy_published.aspf,
+          p: feedback.policy_published.p,
+          sp: feedback.policy_published.sp,
+          pct: feedback.policy_published.pct ? Number(feedback.policy_published.pct) : undefined,
+          np: feedback.policy_published.np,
+        },
+        record: Array.isArray(feedback.record)
+          ? feedback.record.map((rec: any) => this.normalizeRecord(rec))
+          : [this.normalizeRecord(feedback.record)],
+      };
+
       // スキーマで検証
-      const validatedFeedback = await FeedbackSchema.parseAsync(feedback);
+      const validatedFeedback = await FeedbackSchema.parseAsync(normalized);
 
       logger.info('Feedback スキーマ検証成功');
       return validatedFeedback;
@@ -90,6 +117,46 @@ export class DmarcParser {
       logger.error('Feedback スキーマ検証エラー:', error);
       throw error;
     }
+  }
+
+  /**
+   * Record の正規化
+   */
+  private normalizeRecord(rec: any): any {
+    // auth_results の DKIM 処理
+    const normalizeDkim = (dkim: any) => {
+      if (!dkim) return undefined;
+      const dkimArray = Array.isArray(dkim) ? dkim : [dkim];
+      return dkimArray.map((d: any) => ({
+        domain: d.domain,
+        result: d.result,
+      }));
+    };
+
+    // auth_results の SPF 処理
+    const normalizeSpf = (spf: any) => {
+      if (!spf) return undefined;
+      const spfArray = Array.isArray(spf) ? spf : [spf];
+      return spfArray.map((s: any) => ({
+        domain: s.domain,
+        result: s.result,
+      }));
+    };
+
+    return {
+      sources: [{ ip: rec.row.source_ip }],
+      count: Number(rec.row.count),
+      policyEvaluated: {
+        disposition: rec.row.policy_evaluated.disposition,
+        dkim: rec.row.policy_evaluated.dkim,
+        spf: rec.row.policy_evaluated.spf,
+        reasonCode: rec.row.policy_evaluated.reason?.type,
+      },
+      authResults: {
+        dkim: normalizeDkim(rec.auth_results?.dkim),
+        spf: normalizeSpf(rec.auth_results?.spf),
+      },
+    };
   }
 
   /**
