@@ -10,7 +10,7 @@ interface DisplayOptions {
 
 export async function displayCommand(options: DisplayOptions): Promise<void> {
   logger.info('DMARC サマリを表示します');
-  logger.info('オプション:', options);
+  logger.info({ options }, 'オプション');
 
   try {
     const mailDir = 'mail';
@@ -54,7 +54,7 @@ export async function displayCommand(options: DisplayOptions): Promise<void> {
 
     logger.info('表示完了');
   } catch (error) {
-    logger.error('表示処理中にエラーが発生しました:', error);
+    logger.error({ error }, '表示処理中にエラーが発生しました');
     throw error;
   }
 }

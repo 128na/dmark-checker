@@ -31,7 +31,7 @@ export class ReportService {
       await this.aggregateByMonth(summaries, outputDir);
       logger.info('月別集計完了');
     } catch (error) {
-      logger.error('月別集計エラー:', error);
+      logger.error({ error }, '月別集計エラー');
       throw error;
     }
   }
@@ -65,7 +65,7 @@ export class ReportService {
 
       logger.info('レポート集計完了');
     } catch (error) {
-      logger.error('レポート集計エラー:', error);
+      logger.error({ error }, 'レポート集計エラー');
       throw error;
     }
   }
@@ -197,7 +197,7 @@ export class ReportService {
       logger.info('サマリ読み込み完了');
       return summary;
     } catch (error) {
-      logger.error('サマリ読み込みエラー:', error);
+      logger.error({ error }, 'サマリ読み込みエラー');
       throw error;
     }
   }

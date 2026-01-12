@@ -10,7 +10,7 @@ interface AggregateOptions {
 
 export async function aggregateCommand(options: AggregateOptions): Promise<void> {
   logger.info('DMARC レポートの集計を開始します');
-  logger.info('オプション:', options);
+  logger.info({ options }, 'オプション');
 
   try {
     const mailDir = 'mail';
@@ -50,7 +50,7 @@ export async function aggregateCommand(options: AggregateOptions): Promise<void>
 
     logger.info('集計完了');
   } catch (error) {
-    logger.error('集計処理中にエラーが発生しました:', error);
+    logger.error({ error }, '集計処理中にエラーが発生しました');
     throw error;
   }
 }

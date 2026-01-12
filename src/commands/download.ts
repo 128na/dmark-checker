@@ -10,7 +10,7 @@ interface DownloadOptions {
 
 export async function downloadCommand(options: DownloadOptions): Promise<void> {
   logger.info('DMARC レポートのダウンロードを開始します');
-  logger.info('オプション:', options);
+  logger.info({ options }, 'オプション');
 
   try {
     // 設定ファイル読み込み
@@ -35,7 +35,7 @@ export async function downloadCommand(options: DownloadOptions): Promise<void> {
 
     logger.info(`ダウンロード完了: ${mails.length} 件のレポートを保存しました`);
   } catch (error) {
-    logger.error('ダウンロード処理中にエラーが発生しました:', error);
+    logger.error({ error }, 'ダウンロード処理中にエラーが発生しました');
     throw error;
   }
 }

@@ -38,7 +38,7 @@ export class DmarcParser {
       logger.info('XML ファイル抽出成功');
       return xmlContent;
     } catch (error) {
-      logger.error(`ZIP 解凍エラー: ${zipPath}`, error);
+      logger.error({ error }, `ZIP 解凍エラー: ${zipPath}`);
       throw error;
     }
   }
@@ -67,7 +67,7 @@ export class DmarcParser {
       logger.info('XML パース完了');
       return result;
     } catch (error) {
-      logger.error('XML パースエラー:', error);
+      logger.error({ error }, 'XML パースエラー');
       throw error;
     }
   }
@@ -136,7 +136,7 @@ export class DmarcParser {
       logger.info('Feedback スキーマ検証成功');
       return validatedFeedback;
     } catch (error) {
-      logger.error('Feedback スキーマ検証エラー:', error);
+      logger.error({ error }, 'Feedback スキーマ検証エラー');
       throw error;
     }
   }
@@ -268,7 +268,7 @@ export class DmarcParser {
       logger.info('DMARC サマリ生成成功');
       return validatedSummary;
     } catch (error) {
-      logger.error('サマリ生成エラー:', error);
+      logger.error({ error }, 'サマリ生成エラー');
       throw error;
     }
   }
@@ -308,7 +308,7 @@ export class DmarcParser {
             summaries.push(summary);
             logger.info(`サマリ生成完了: ${file}`);
           } catch (error) {
-            logger.error(`ファイル処理エラー (${file}):`, error);
+            logger.error({ error }, `ファイル処理エラー (${file})`);
             // エラーがあっても続行
             continue;
           }
@@ -318,7 +318,7 @@ export class DmarcParser {
       logger.info(`合計 ${summaries.length} 件のサマリを生成`);
       return summaries;
     } catch (error) {
-      logger.error('メールフォルダ処理エラー:', error);
+      logger.error({ error }, 'メールフォルダ処理エラー');
       throw error;
     }
   }

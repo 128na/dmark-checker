@@ -70,13 +70,13 @@ export class MailService {
    * メール取得
    */
   async fetchMails(options?: { all?: boolean; since?: string }): Promise<MailInfo[]> {
-    logger.info('メール取得を開始します', { account: this.account });
+    logger.info({ account: this.account }, 'メール取得を開始します');
 
     return new Promise((resolve, reject) => {
       const mails: MailInfo[] = [];
 
       this.imap.on('error', (err) => {
-        logger.error('IMAP接続エラー:', err);
+        logger.error({ err }, 'IMAP接続エラー');
         reject(err);
       });
 
@@ -89,7 +89,7 @@ export class MailService {
 
         this.imap.openBox('INBOX', false, async (err, box) => {
           if (err) {
-            logger.error('INBOXオープンエラー:', err);
+            logger.error({ err }, 'INBOXオープンエラー');
             this.imap.end();
             reject(err);
             return;
@@ -147,13 +147,13 @@ export class MailService {
                 mails.push(mailInfo);
                 logger.info(`メール取得: ${mailInfo.subject} (添付: ${mailInfo.attachmentCount})`);
               } catch (err) {
-                logger.error(`メール${seqno}の解析エラー:`, err);
+                logger.error({ err }, `メール${seqno}の解析エラー`);
               }
             });
           });
 
           f.on('error', (err) => {
-            logger.error('フェッチエラー:', err);
+            logger.error({ err }, 'フェッチエラー');
             this.imap.end();
             reject(err);
           });
@@ -215,7 +215,7 @@ export class MailService {
           }
         }
       } catch (error) {
-        logger.error(`メール ${mail.uid} の保存エラー:`, error);
+        logger.error({ error }, `メール ${mail.uid} の保存エラー`);
       }
     }
 
