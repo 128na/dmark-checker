@@ -46,7 +46,7 @@ export class DmarcParser {
   /**
    * XML をパースして JSON に変換
    */
-  async parseXmlToJson(xmlContent: string): Promise<any> {
+  async parseXmlToJson(xmlContent: string): Promise<unknown> {
     logger.info('XML パース開始');
 
     try {
@@ -75,36 +75,58 @@ export class DmarcParser {
   /**
    * パースした JSON を DMARC Feedback スキーマに変換
    */
-  async parseFeedback(xmlJson: any): Promise<Feedback> {
+  async parseFeedback(xmlJson: unknown): Promise<Feedback> {
     logger.info('DMARC Feedback スキーマへの変換開始');
 
     try {
-      const feedback = xmlJson.feedback;
+      // 型ガードで型安全性を確保
+      if (typeof xmlJson !== 'object' || xmlJson === null || !('feedback' in xmlJson)) {
+        throw new Error('Invalid XML JSON structure');
+      }
+
+      const feedback = (xmlJson as { feedback: Record<string, unknown> }).feedback;
 
       // XML の構造を Zod スキーマに合わせて変換
       const normalized = {
         version: feedback.version, // DMARC report format version (optional)
         reportMetadata: {
-          orgName: feedback.report_metadata.org_name,
-          email: feedback.report_metadata.email,
-          extraContactInfo: feedback.report_metadata.extra_contact_info,
-          reportId: String(feedback.report_metadata.report_id), // 数値を文字列に変換
+          orgName: (feedback.report_metadata as Record<string, unknown>).org_name,
+          email: (feedback.report_metadata as Record<string, unknown>).email,
+          extraContactInfo: (feedback.report_metadata as Record<string, unknown>)
+            .extra_contact_info,
+          reportId: String((feedback.report_metadata as Record<string, unknown>).report_id), // 数値を文字列に変換
           dateRange: {
-            begin: Number(feedback.report_metadata.date_range.begin),
-            end: Number(feedback.report_metadata.date_range.end),
+            begin: Number(
+              (
+                (feedback.report_metadata as Record<string, unknown>).date_range as Record<
+                  string,
+                  unknown
+                >
+              ).begin
+            ),
+            end: Number(
+              (
+                (feedback.report_metadata as Record<string, unknown>).date_range as Record<
+                  string,
+                  unknown
+                >
+              ).end
+            ),
           },
         },
         policyPublished: {
-          domain: feedback.policy_published.domain,
-          adkim: feedback.policy_published.adkim,
-          aspf: feedback.policy_published.aspf,
-          p: feedback.policy_published.p,
-          sp: feedback.policy_published.sp,
-          pct: feedback.policy_published.pct ? Number(feedback.policy_published.pct) : undefined,
-          np: feedback.policy_published.np,
+          domain: (feedback.policy_published as Record<string, unknown>).domain,
+          adkim: (feedback.policy_published as Record<string, unknown>).adkim,
+          aspf: (feedback.policy_published as Record<string, unknown>).aspf,
+          p: (feedback.policy_published as Record<string, unknown>).p,
+          sp: (feedback.policy_published as Record<string, unknown>).sp,
+          pct: (feedback.policy_published as Record<string, unknown>).pct
+            ? Number((feedback.policy_published as Record<string, unknown>).pct)
+            : undefined,
+          np: (feedback.policy_published as Record<string, unknown>).np,
         },
         record: Array.isArray(feedback.record)
-          ? feedback.record.map((rec: any) => this.normalizeRecord(rec))
+          ? feedback.record.map((rec: unknown) => this.normalizeRecord(rec))
           : [this.normalizeRecord(feedback.record)],
       };
 
@@ -122,39 +144,55 @@ export class DmarcParser {
   /**
    * Record の正規化
    */
-  private normalizeRecord(rec: any): any {
+  private normalizeRecord(rec: unknown): unknown {
+    if (typeof rec !== 'object' || rec === null) {
+      throw new Error('Invalid record structure');
+    }
+
+    const record = rec as Record<string, unknown>;
+
     // auth_results の DKIM 処理
-    const normalizeDkim = (dkim: any) => {
+    const normalizeDkim = (dkim: unknown) => {
       if (!dkim) return undefined;
       const dkimArray = Array.isArray(dkim) ? dkim : [dkim];
-      return dkimArray.map((d: any) => ({
-        domain: d.domain,
-        result: d.result,
-      }));
+      return dkimArray.map((d: unknown) => {
+        const dkimObj = d as Record<string, unknown>;
+        return {
+          domain: dkimObj.domain,
+          result: dkimObj.result,
+        };
+      });
     };
 
     // auth_results の SPF 処理
-    const normalizeSpf = (spf: any) => {
+    const normalizeSpf = (spf: unknown) => {
       if (!spf) return undefined;
       const spfArray = Array.isArray(spf) ? spf : [spf];
-      return spfArray.map((s: any) => ({
-        domain: s.domain,
-        result: s.result,
-      }));
+      return spfArray.map((s: unknown) => {
+        const spfObj = s as Record<string, unknown>;
+        return {
+          domain: spfObj.domain,
+          result: spfObj.result,
+        };
+      });
     };
 
+    const row = record.row as Record<string, unknown>;
+    const policyEvaluated = row.policy_evaluated as Record<string, unknown>;
+    const authResults = record.auth_results as Record<string, unknown> | undefined;
+
     return {
-      sources: [{ ip: rec.row.source_ip }],
-      count: Number(rec.row.count),
+      sources: [{ ip: row.source_ip }],
+      count: Number(row.count),
       policyEvaluated: {
-        disposition: rec.row.policy_evaluated.disposition,
-        dkim: rec.row.policy_evaluated.dkim,
-        spf: rec.row.policy_evaluated.spf,
-        reasonCode: rec.row.policy_evaluated.reason?.type,
+        disposition: policyEvaluated.disposition,
+        dkim: policyEvaluated.dkim,
+        spf: policyEvaluated.spf,
+        reasonCode: (policyEvaluated.reason as Record<string, unknown> | undefined)?.type,
       },
       authResults: {
-        dkim: normalizeDkim(rec.auth_results?.dkim),
-        spf: normalizeSpf(rec.auth_results?.spf),
+        dkim: normalizeDkim(authResults?.dkim),
+        spf: normalizeSpf(authResults?.spf),
       },
     };
   }

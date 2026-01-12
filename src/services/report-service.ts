@@ -1,7 +1,12 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { groupBy, sumBy } from 'lodash-es';
-import { DmarcSummary, AggregatedSummarySchema, AggregationPeriod } from '../types/dmarc-schema';
+import {
+  DmarcSummary,
+  AggregatedSummarySchema,
+  AggregationPeriod,
+  AggregatedReport,
+} from '../types/dmarc-schema';
 import logger from '../utils/logger';
 
 /**
@@ -183,7 +188,7 @@ export class ReportService {
   /**
    * 集計済みサマリを読み込む
    */
-  async loadSummary(summaryPath: string): Promise<any> {
+  async loadSummary(summaryPath: string): Promise<unknown> {
     logger.info(`サマリを読み込み: ${summaryPath}`);
 
     try {
@@ -200,7 +205,7 @@ export class ReportService {
   /**
    * 表示用に集計データを作成
    */
-  aggregateForDisplay(summaries: DmarcSummary[], period: string): any {
+  aggregateForDisplay(summaries: DmarcSummary[], period: string): AggregatedReport {
     logger.info('表示用集計データ作成');
 
     if (summaries.length === 0) {
@@ -247,7 +252,7 @@ export class ReportService {
   /**
    * サマリを人間が読みやすい形式で表示
    */
-  async displaySummary(summary: any): Promise<string> {
+  async displaySummary(summary: AggregatedReport): Promise<string> {
     logger.info('サマリを表示形式で生成');
 
     const lines: string[] = [];

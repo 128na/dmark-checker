@@ -42,6 +42,7 @@ export class MailService {
    */
   private parseEmail(stream: NodeJS.ReadableStream): Promise<ParsedMail> {
     return new Promise((resolve, reject) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       simpleParser(stream as any, (err: Error | null, parsed: ParsedMail) => {
         if (err) reject(err);
         else resolve(parsed);

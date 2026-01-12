@@ -116,3 +116,20 @@ export const AggregatedSummarySchema = z.object({
 });
 
 export type AggregatedSummary = z.infer<typeof AggregatedSummarySchema>;
+
+/**
+ * 表示用集計レポート型
+ */
+export interface AggregatedReport {
+  period: string;
+  dateRange: {
+    begin: string;
+    end: string;
+  };
+  totalOrganizations: number;
+  totalMessages: number;
+  totalPassCount: number;
+  totalFailCount: number;
+  averagePassRate: number;
+  summaries: DmarcSummary[];
+}
