@@ -17,12 +17,7 @@ export async function downloadCommand(options: DownloadOptions): Promise<void> {
     const config = loadConfig();
 
     // MailService インスタンス作成
-    const mailService = new MailService(
-      config.host,
-      config.port,
-      config.account,
-      config.password
-    );
+    const mailService = new MailService(config.host, config.port, config.account, config.password);
 
     // メール取得
     const mails = await mailService.fetchMails({

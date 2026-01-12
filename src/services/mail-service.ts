@@ -40,9 +40,9 @@ export class MailService {
   /**
    * メール解析
    */
-  private parseEmail(stream: any): Promise<ParsedMail> {
+  private parseEmail(stream: NodeJS.ReadableStream): Promise<ParsedMail> {
     return new Promise((resolve, reject) => {
-      simpleParser(stream, (err: any, parsed: any) => {
+      simpleParser(stream as any, (err: Error | null, parsed: ParsedMail) => {
         if (err) reject(err);
         else resolve(parsed);
       });
